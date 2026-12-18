@@ -609,6 +609,20 @@ class TestObject < Test::Unit::TestCase
     assert_nothing_raised(bug2494) {[b].flatten}
   end
 
+  def test_respond_to_missing_symbol
+    calls = []
+    obj = Object.new
+    obj.define_singleton_method(:respond_to_missing?) do |name, priv|
+      calls << [name, priv]
+      false
+    end
+
+    dynamic = "missing_#{obj.object_id}".to_sym
+    assert_equal false, obj.respond_to?(:missing_method)
+    assert_equal false, obj.respond_to?(dynamic, true)
+    assert_equal [[:missing_method, false], [dynamic, true]], calls
+  end
+
   def test_respond_to_missing_string
     c = Class.new do
       def respond_to_missing?(id, priv)

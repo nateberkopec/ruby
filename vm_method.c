@@ -3881,9 +3881,12 @@ obj_respond_to(int argc, VALUE *argv, VALUE obj)
     rb_execution_context_t *ec = GET_EC();
 
     rb_scan_args(argc, argv, "11", &mid, &priv);
-    if (!(id = rb_check_id(&mid))) {
-        VALUE ret = basic_obj_respond_to_missing(ec, CLASS_OF(obj), obj,
-                                                 rb_to_symbol(mid), priv);
+    VALUE name = mid;
+    id = STATIC_SYM_P(mid) ? STATIC_SYM2ID(mid) : rb_check_id(&name);
+    if (!id) {
+        // rb_check_id replaces an unpinned symbol with its string.
+        if (!SYMBOL_P(mid)) mid = rb_to_symbol(name);
+        VALUE ret = basic_obj_respond_to_missing(ec, CLASS_OF(obj), obj, mid, priv);
         if (UNDEF_P(ret)) ret = Qfalse;
         return ret;
     }
