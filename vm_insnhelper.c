@@ -4299,8 +4299,6 @@ vm_call_bmethod_body(rb_execution_context_t *ec, struct rb_calling_info *calling
     return val;
 }
 
-ALWAYS_INLINE(static int vm_callee_setup_block_arg(rb_execution_context_t *ec, struct rb_calling_info *calling, const struct rb_callinfo *ci, const rb_iseq_t *iseq, VALUE *argv, const enum arg_setup_type arg_setup_type));
-
 static VALUE
 vm_call_iseq_bmethod(rb_execution_context_t *ec, rb_control_frame_t *cfp, struct rb_calling_info *calling)
 {
@@ -4330,12 +4328,18 @@ vm_call_iseq_bmethod(rb_execution_context_t *ec, rb_control_frame_t *cfp, struct
     const int arg_size = iseq_param_size(ISEQ_BODY(iseq));
 
     int opt_pc;
-    if (vm_ci_flag(calling->cd->ci) & VM_CALL_ARGS_SIMPLE) {
-        opt_pc = vm_callee_setup_block_arg(ec, calling, calling->cd->ci, iseq, argv, arg_setup_method);
+    const struct rb_callinfo *ci = calling->cd->ci;
+    vm_check_stack_overflow(cfp, ISEQ_BODY(iseq), argv);
+    if ((vm_ci_flag(ci) & VM_CALL_ARGS_SIMPLE) && rb_simple_iseq_p(iseq)) {
+        // A bmethod uses method arity and never expands a single array argument.
+        VM_ASSERT(arg_size == iseq_param_lead_num(ISEQ_BODY(iseq)));
+        if (UNLIKELY(calling->argc != arg_size)) {
+            argument_arity_error(ec, iseq, NULL, calling->argc, arg_size, arg_size);
+        }
+        opt_pc = 0;
     }
     else {
-        vm_check_stack_overflow(cfp, ISEQ_BODY(iseq), argv);
-        opt_pc = setup_parameters_complex(ec, iseq, calling, calling->cd->ci, argv, arg_setup_method);
+        opt_pc = setup_parameters_complex(ec, iseq, calling, ci, argv, arg_setup_method);
     }
 
     cfp->sp = argv - 1; // -1 for the receiver
@@ -5742,6 +5746,7 @@ vm_callee_setup_simple_block_arg(rb_execution_context_t *ec, struct rb_calling_i
     return 0;
 }
 
+ALWAYS_INLINE(static int vm_callee_setup_block_arg(rb_execution_context_t *ec, struct rb_calling_info *calling, const struct rb_callinfo *ci, const rb_iseq_t *iseq, VALUE *argv, const enum arg_setup_type arg_setup_type));
 static int
 vm_callee_setup_block_arg(rb_execution_context_t *ec, struct rb_calling_info *calling, const struct rb_callinfo *ci, const rb_iseq_t *iseq, VALUE *argv, const enum arg_setup_type arg_setup_type)
 {

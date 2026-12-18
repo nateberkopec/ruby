@@ -418,6 +418,21 @@ class TestMethod < Test::Unit::TestCase
     end
   end
 
+  def test_define_method_simple_arguments
+    klass = Class.new do
+      define_method(:pair) { |a, b| [a, b] }
+      define_method(:single) { |a| a }
+    end
+    obj = klass.new
+    args = [1, 2]
+    3.times do
+      assert_same args, obj.single(args)
+      assert_equal args, obj.pair(1, 2)
+      assert_raise(ArgumentError) { obj.pair(args) }
+      assert_raise(ArgumentError) { obj.single(1, 2) }
+    end
+  end
+
   def test_define_method_no_proc
     o = Object.new
     def o.foo(c)
