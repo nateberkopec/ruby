@@ -1105,6 +1105,14 @@ class TestString < Test::Unit::TestCase
     assert_raise(FrozenError) { S('foo').freeze.setbyte(0, 0x61) }
   end
 
+  def test_setbyte_low_byte
+    s = S('x')
+    [-257, -1, 256, 511, (1 << 100) + 42, -(1 << 100) + 65].each do |value|
+      assert_same value, s.setbyte(0, value)
+      assert_equal value & 0xff, s.getbyte(0)
+    end
+  end
+
   def test_setbyte_shrink_during_conversion
     s = S('a' * 10_000_000)
     obj = Object.new

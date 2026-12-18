@@ -7555,9 +7555,14 @@ rb_str_setbyte(VALUE str, VALUE index, VALUE value)
     rb_encoding *enc;
     int cr = ENC_CODERANGE_UNKNOWN, width, nlen;
 
-    VALUE v = rb_to_int(value);
-    VALUE w = rb_int_and(v, INT2FIX(0xff));
-    char byte = (char)(NUM2INT(w) & 0xFF);
+    char byte;
+    if (FIXNUM_P(value)) {
+        byte = (char)(FIX2LONG(value) & 0xff);
+    }
+    else {
+        VALUE v = rb_to_int(value);
+        byte = (char)NUM2INT(rb_int_and(v, INT2FIX(0xff)));
+    }
 
     if (!str_independent(str))
         str_make_independent(str);
